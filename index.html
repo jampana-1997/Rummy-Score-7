@@ -49,7 +49,7 @@ h2 {
 table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 600px;
+    min-width: 650px;
     text-align: center;
 }
 
@@ -72,40 +72,31 @@ tbody tr:nth-child(even) {
     font-weight: 600;
 }
 
-.total-score {
-    font-weight: bold;
-    color: #15803d;
-}
-
-.total-score.out {
-    color: #dc2626;
-}
-
-.summary-table th {
-    background: #164e86;
-}
-
-.summary-table td {
-    font-weight: bold;
-}
-
-.player-active {
+.active-score {
     background: #dcfce7;
     color: #166534;
+    font-weight: bold;
 }
 
-.player-out {
+.out-score {
     background: #fee2e2;
     color: #b91c1c;
+    font-weight: bold;
 }
 
 .rank {
-    font-weight: bold;
     color: #2563eb;
+    font-weight: bold;
+}
+
+.remaining {
+    color: #15803d;
+    font-weight: bold;
 }
 
 .drop {
     color: #475569;
+    font-weight: bold;
 }
 
 .out-text {
@@ -317,7 +308,7 @@ async function loadScores() {
 
         const rounds = [];
 
-        // READ EVERY ROUND ROW
+        // READ ALL ROUND ROWS
         rows.slice(1).forEach((row, index) => {
 
             const roundName = row[0] || ("Round " + (index + 1));
@@ -341,7 +332,7 @@ async function loadScores() {
         });
 
 
-        // RANKING
+        // RANKING - LOWEST TOTAL SCORE FIRST
         const activePlayers = players
             .filter(p => p.total < 201)
             .sort((a, b) => a.total - b.total);
@@ -360,6 +351,8 @@ async function loadScores() {
 
         });
 
+
+        // ELIMINATION
         players.forEach(player => {
             player.eliminated = player.total >= 201;
         });
@@ -403,11 +396,12 @@ function renderSummary(players) {
 
     let html = `
         <div class="table-wrapper">
-        <table class="summary-table">
+        <table>
         <thead>
         <tr>
             <th>Player</th>
             <th>Total Score</th>
+            <th>Remaining Score</th>
             <th>Rank</th>
             <th>Drop Count</th>
             <th>Status</th>
@@ -422,12 +416,21 @@ function renderSummary(players) {
             ? "-"
             : Math.floor((200 - player.total) / 24);
 
+        const remainingScore = player.eliminated
+            ? "OUT"
+            : 200 - player.total;
+
         html += `
             <tr>
+
                 <td>${safe(player.name)}</td>
 
-                <td class="${player.eliminated ? 'player-out' : 'player-active'}">
+                <td class="${player.eliminated ? 'out-score' : 'active-score'}">
                     ${player.total}
+                </td>
+
+                <td class="${player.eliminated ? 'out-text' : 'remaining'}">
+                    ${remainingScore}
                 </td>
 
                 <td class="rank">
@@ -438,9 +441,10 @@ function renderSummary(players) {
                     ${dropCount}
                 </td>
 
-                <td class="${player.eliminated ? 'out-text' : 'player-active'}">
+                <td class="${player.eliminated ? 'out-text' : 'active-score'}">
                     ${player.eliminated ? "OUT" : "ACTIVE"}
                 </td>
+
             </tr>
         `;
 
@@ -505,7 +509,7 @@ function renderRounds(players, rounds) {
 }
 
 
-// VOICE
+// VOICE FUNCTION
 function speakScores() {
 
     if (!("speechSynthesis" in window)) {
@@ -524,6 +528,7 @@ function speakScores() {
     const message =
         "Current leader is " + leader.name +
         ". Total score " + leader.total +
+        ". Remaining score " + (200 - leader.total) +
         ". Rank one.";
 
     speechSynthesis.cancel();
