@@ -23,7 +23,7 @@ body {
 }
 
 h1 {
-    font-size: 38px;
+    font-size: 36px;
     color: #222;
 }
 
@@ -53,12 +53,12 @@ td, th {
     font-weight: bold;
 }
 
-/* First Row */
+/* Starting Score */
 
 .total {
-    background: #e0e0e0;
-    color: #222;
-    font-size: 22px;
+    background: yellow;
+    color: black;
+    font-size: 23px;
 }
 
 /* Active Score */
@@ -91,18 +91,11 @@ td, th {
     font-size: 20px;
 }
 
-/* Winner */
-
-.winner {
-    background: gold !important;
-    color: black !important;
-}
-
 /* Rank */
 
 .rank-active {
     background: #b9f6ca;
-    color: #006400;
+    color: darkgreen;
     font-size: 22px;
 }
 
@@ -110,6 +103,13 @@ td, th {
     background: #ffcdd2;
     color: darkred;
     font-size: 20px;
+}
+
+/* Winner */
+
+.winner {
+    background: gold !important;
+    color: black !important;
 }
 
 /* Voice Button */
@@ -140,8 +140,8 @@ td, th {
     }
 
     td, th {
-        padding: 10px;
         min-width: 90px;
+        padding: 10px;
     }
 
 }
@@ -167,24 +167,19 @@ td, th {
 
 <script>
 
-// =====================================
-// GOOGLE SHEET LINK
-// =====================================
+// ======================================
+// GOOGLE SHEET URL
+// ======================================
 
 const csvUrl =
 "https://docs.google.com/spreadsheets/d/1Q0YN9aybUIlCP6k3h4vCtqonAkRMmfHKmBi9sjefCXI/gviz/tq?tqx=out:csv";
 
-
-// =====================================
-// CURRENT WINNERS
-// =====================================
-
 let currentWinners = [];
 
 
-// =====================================
+// ======================================
 // CSV PARSER
-// =====================================
+// ======================================
 
 function parseCSV(csv) {
 
@@ -256,24 +251,32 @@ function parseCSV(csv) {
 }
 
 
-// =====================================
+// ======================================
 // SCORE CONVERSION
-// =====================================
+// ======================================
 
 function getScore(value) {
 
-    const score = Number(
-        String(value).replace(/,/g, "").trim()
-    );
+    if (value === undefined || value === null) {
+        return null;
+    }
+
+    const text = String(value).trim();
+
+    if (text === "") {
+        return null;
+    }
+
+    const score = Number(text.replace(/,/g, ""));
 
     return Number.isFinite(score) ? score : null;
 
 }
 
 
-// =====================================
-// HTML SAFE TEXT
-// =====================================
+// ======================================
+// SAFE HTML
+// ======================================
 
 function escapeHTML(value) {
 
@@ -287,9 +290,32 @@ function escapeHTML(value) {
 }
 
 
-// =====================================
-// LOAD GOOGLE SHEET DATA
-// =====================================
+// ======================================
+// FIND PLAYER NAME ROW
+// ======================================
+
+function findNameRow(rows) {
+
+    return rows.findIndex(row => {
+
+        const textCells = row.filter(value => {
+
+            const v = String(value).trim();
+
+            return v !== "" && getScore(v) === null;
+
+        });
+
+        return textCells.length >= 2;
+
+    });
+
+}
+
+
+// ======================================
+// LOAD GOOGLE SHEET
+// ======================================
 
 async function loadScores() {
 
@@ -308,30 +334,75 @@ async function loadScores() {
 
         const rows = parseCSV(csv);
 
-        if (rows.length < 3) {
-            throw new Error("Insufficient Google Sheet data");
+
+        // FIND PLAYER NAMES ROW AUTOMATICALLY
+
+        const nameRowIndex = findNameRow(rows);
+
+        if (nameRowIndex === -1) {
+            throw new Error("Player names row not found");
         }
 
 
-        // ROW 1 = TOTAL SCORE
-        const totalScores = rows[0];
+        // PLAYER NAMES
 
-        // ROW 2 = PLAYER NAMES
-        const names = rows[1];
-
-        // ROW 3 = CURRENT SCORES
-        const scores = rows[2];
+        const names = rows[nameRowIndex];
 
 
-        // =====================================
-        // CREATE PLAYER DATA
-        // =====================================
+        // FIND TOTAL SCORE ROW ABOVE NAMES
+
+        let totalScores = [];
+
+        for (let i = nameRowIndex - 1; i >= 0; i--) {
+
+            const numericCount = rows[i].filter(
+                value => getScore(value) !== null
+            ).length;
+
+            if (numericCount >= 2) {
+
+                totalScores = rows[i];
+                break;
+
+            }
+
+        }
+
+
+        // FIND CURRENT SCORE ROW BELOW NAMES
+
+        let scores = [];
+
+        for (let i = nameRowIndex + 1; i < rows.length; i++) {
+
+            const numericCount = rows[i].filter(
+                value => getScore(value) !== null
+            ).length;
+
+            if (numericCount >= 2) {
+
+                scores = rows[i];
+                break;
+
+            }
+
+        }
+
+
+        if (scores.length === 0) {
+            throw new Error("Current scores row not found");
+        }
+
+
+        // ======================================
+        // CREATE PLAYERS
+        // ======================================
 
         const players = [];
 
         for (let i = 0; i < names.length; i++) {
 
-            const name = names[i];
+            const name = String(names[i] || "").trim();
 
             const score = getScore(scores[i]);
 
@@ -359,14 +430,14 @@ async function loadScores() {
 
 
         if (players.length === 0) {
-            throw new Error("No player data found");
+            throw new Error("No players found");
         }
 
 
-        // =====================================
+        // ======================================
         // RANK CALCULATION
         // LOWEST SCORE = RANK 1
-        // =====================================
+        // ======================================
 
         const sortedPlayers = [...players].sort(
             (a, b) => a.score - b.score
@@ -390,24 +461,17 @@ async function loadScores() {
         });
 
 
-        // =====================================
+        // ======================================
         // FIND WINNER
-        // LOWEST ACTIVE SCORE
-        // =====================================
+        // ======================================
 
         const activePlayers = players.filter(
-            p => !p.eliminated
+            player => !player.eliminated
         );
 
-        let winningScore = null;
-
-        if (activePlayers.length > 0) {
-
-            winningScore = Math.min(
-                ...activePlayers.map(p => p.score)
-            );
-
-        }
+        const winningScore = activePlayers.length > 0
+            ? Math.min(...activePlayers.map(p => p.score))
+            : null;
 
 
         players.forEach(player => {
@@ -420,23 +484,21 @@ async function loadScores() {
         });
 
 
-        // =====================================
-        // WINNER NAMES FOR VOICE
-        // =====================================
+        // WINNER NAMES
 
         currentWinners = players
-            .filter(p => p.winner)
-            .map(p => p.name);
+            .filter(player => player.winner)
+            .map(player => player.name);
 
 
-        // =====================================
+        // ======================================
         // BUILD TABLE
-        // =====================================
+        // ======================================
 
         let html = "<table>";
 
 
-        // FIRST ROW: TOTAL SCORES
+        // ROW 1: STARTING SCORES
 
         html += "<tr>";
 
@@ -453,7 +515,7 @@ async function loadScores() {
         html += "</tr>";
 
 
-        // SECOND ROW: PLAYER NAMES
+        // ROW 2: PLAYER NAMES
 
         html += "<tr>";
 
@@ -468,13 +530,10 @@ async function loadScores() {
             html += `
                 <th class="${cls}">
                     ${escapeHTML(player.name)}
-                    ${
-                        player.eliminated
-                        ? "<br>ELIMINATED"
-                        : player.winner
-                            ? "<br>🏆 WINNER"
-                            : ""
-                    }
+
+                    ${player.winner ? "<br>🏆 WINNER" : ""}
+
+                    ${player.eliminated ? "<br>ELIMINATED" : ""}
                 </th>
             `;
 
@@ -483,7 +542,7 @@ async function loadScores() {
         html += "</tr>";
 
 
-        // THIRD ROW: CURRENT SCORES
+        // ROW 3: CURRENT SCORES
 
         html += "<tr>";
 
@@ -506,7 +565,7 @@ async function loadScores() {
         html += "</tr>";
 
 
-        // FOURTH ROW: RANK
+        // ROW 4: RANK
 
         html += "<tr>";
 
@@ -514,9 +573,7 @@ async function loadScores() {
 
             let cls = player.eliminated
                 ? "rank-eliminated"
-                : player.winner
-                    ? "rank-active winner"
-                    : "rank-active";
+                : "rank-active";
 
             html += `
                 <td class="${cls}">
@@ -537,9 +594,9 @@ async function loadScores() {
         document.getElementById("table").innerHTML = html;
 
 
-        // =====================================
-        // STATUS
-        // =====================================
+        // ======================================
+        // PLAYER STATUS
+        // ======================================
 
         const eliminatedCount =
             players.length - activePlayers.length;
@@ -549,7 +606,6 @@ async function loadScores() {
             &nbsp; | &nbsp;
             🔴 Eliminated: ${eliminatedCount}
         `;
-
 
     }
 
@@ -565,9 +621,9 @@ async function loadScores() {
 }
 
 
-// =====================================
+// ======================================
 // WINNER VOICE
-// =====================================
+// ======================================
 
 document.getElementById("winnerBtn")
 .addEventListener("click", function() {
@@ -599,16 +655,16 @@ document.getElementById("winnerBtn")
 });
 
 
-// =====================================
+// ======================================
 // INITIAL LOAD
-// =====================================
+// ======================================
 
 loadScores();
 
 
-// =====================================
-// AUTOMATIC REFRESH EVERY 30 SECONDS
-// =====================================
+// ======================================
+// AUTO REFRESH EVERY 30 SECONDS
+// ======================================
 
 setInterval(loadScores, 30000);
 
