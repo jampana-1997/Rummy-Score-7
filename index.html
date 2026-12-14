@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rummy Score</title>
+<title>Rummy Score Board</title>
 
 <style>
 * {
@@ -13,17 +13,17 @@
 
 body {
     margin: 0;
-    padding: 20px;
+    padding: 15px;
     font-family: Arial, sans-serif;
     background: #f1f5f9;
     color: #1e293b;
 }
 
 .container {
-    max-width: 1100px;
-    margin: 30px auto;
+    max-width: 1200px;
+    margin: 20px auto;
     background: white;
-    padding: 25px;
+    padding: 22px;
     border-radius: 14px;
     box-shadow: 0 4px 18px rgba(0,0,0,0.08);
 }
@@ -35,6 +35,12 @@ h1 {
     font-size: 30px;
 }
 
+h2 {
+    color: #123b70;
+    font-size: 19px;
+    margin-top: 25px;
+}
+
 .table-wrapper {
     width: 100%;
     overflow-x: auto;
@@ -42,67 +48,83 @@ h1 {
 
 table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 8px;
+    border-collapse: collapse;
     min-width: 600px;
-    table-layout: fixed;
+    text-align: center;
 }
 
-td {
-    text-align: center;
-    padding: 15px 8px;
-    border-radius: 9px;
+th, td {
+    padding: 12px 10px;
+    border: 1px solid #dbe3ed;
+}
+
+th {
+    background: #123b70;
+    color: white;
+    white-space: nowrap;
+}
+
+tbody tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+.round-table td {
+    font-weight: 600;
+}
+
+.total-score {
+    font-weight: bold;
+    color: #15803d;
+}
+
+.total-score.out {
+    color: #dc2626;
+}
+
+.summary-table th {
+    background: #164e86;
+}
+
+.summary-table td {
     font-weight: bold;
 }
 
-.score {
-    font-size: 25px;
-    color: white;
-    background: #16a34a;
+.player-active {
+    background: #dcfce7;
+    color: #166534;
 }
 
-.score.eliminated {
-    background: #dc2626;
-}
-
-.player {
-    background: #eaf1f8;
-    color: #123b70;
-    font-size: 17px;
-    line-height: 1.8;
-    vertical-align: top;
-    overflow-wrap: anywhere;
+.player-out {
+    background: #fee2e2;
+    color: #b91c1c;
 }
 
 .rank {
-    display: block;
-    font-size: 14px;
-    color: #2563eb;
     font-weight: bold;
+    color: #2563eb;
 }
 
-.drops {
-    display: block;
-    font-size: 14px;
+.drop {
     color: #475569;
 }
 
-.out {
+.out-text {
     color: #dc2626;
+    font-weight: bold;
 }
 
 .controls {
     text-align: center;
-    margin-top: 22px;
+    margin: 22px 0;
 }
 
 button {
     border: none;
     background: #123b70;
     color: white;
-    padding: 11px 22px;
-    font-size: 15px;
+    padding: 12px 24px;
     border-radius: 7px;
+    font-size: 15px;
     cursor: pointer;
 }
 
@@ -112,41 +134,30 @@ button:hover {
 
 .status {
     text-align: center;
-    margin-top: 18px;
-    font-size: 14px;
     color: #64748b;
+    font-size: 13px;
+    margin-top: 15px;
 }
 
 .loading {
     text-align: center;
-    padding: 20px;
+    padding: 25px;
     color: #64748b;
 }
 
-@media (max-width: 600px) {
-    body {
-        padding: 8px;
-    }
-
+@media(max-width:600px) {
     .container {
-        margin: 10px auto;
         padding: 12px;
+        margin: 5px auto;
     }
 
     h1 {
         font-size: 24px;
     }
 
-    td {
-        padding: 12px 5px;
-    }
-
-    .score {
-        font-size: 20px;
-    }
-
-    .player {
-        font-size: 14px;
+    th, td {
+        padding: 9px 7px;
+        font-size: 13px;
     }
 }
 </style>
@@ -156,16 +167,22 @@ button:hover {
 
 <div class="container">
 
-    <h1>Rummy Score</h1>
+    <h1>Rummy Score Board</h1>
 
-    <div class="table-wrapper">
-        <div id="scoreArea" class="loading">
-            Loading Scores...
-        </div>
+    <h2>Player Ranking & Total Scores</h2>
+
+    <div id="summary" class="loading">
+        Loading player scores...
     </div>
 
     <div class="controls">
         <button onclick="speakScores()">🔊 Voice</button>
+    </div>
+
+    <h2>Round Wise Scores</h2>
+
+    <div id="rounds" class="loading">
+        Loading rounds...
     </div>
 
     <div class="status" id="status">
@@ -199,32 +216,26 @@ function parseCSV(text) {
             cell += '"';
             i++;
         }
-
         else if (char === '"') {
             insideQuotes = !insideQuotes;
         }
-
         else if (char === ',' && !insideQuotes) {
             row.push(cell.trim());
             cell = "";
         }
-
         else if ((char === '\n' || char === '\r') && !insideQuotes) {
 
-            if (char === '\r' && next === '\n') {
-                i++;
-            }
+            if (char === '\r' && next === '\n') i++;
 
             row.push(cell.trim());
 
-            if (row.some(value => value !== "")) {
+            if (row.some(v => v !== "")) {
                 rows.push(row);
             }
 
             row = [];
             cell = "";
         }
-
         else {
             cell += char;
         }
@@ -232,7 +243,7 @@ function parseCSV(text) {
 
     row.push(cell.trim());
 
-    if (row.some(value => value !== "")) {
+    if (row.some(v => v !== "")) {
         rows.push(row);
     }
 
@@ -240,7 +251,7 @@ function parseCSV(text) {
 }
 
 
-// SAFE HTML TEXT
+// SAFE TEXT
 function safe(value) {
 
     return String(value)
@@ -252,20 +263,20 @@ function safe(value) {
 }
 
 
-// CONVERT SCORE TO NUMBER
-function getScore(value) {
+// NUMBER CONVERSION
+function getNumber(value) {
 
     if (value === undefined || value === null || value.trim() === "") {
-        return null;
+        return 0;
     }
 
     const number = Number(value.replace(/,/g, ""));
 
-    return Number.isFinite(number) ? number : null;
+    return Number.isFinite(number) ? number : 0;
 }
 
 
-// LOAD LIVE SCORES
+// LOAD GOOGLE SHEET
 async function loadScores() {
 
     try {
@@ -275,179 +286,245 @@ async function loadScores() {
         );
 
         if (!response.ok) {
-            throw new Error("Google Sheets loading failed");
+            throw new Error("Unable to fetch Google Sheet");
         }
 
         const csvText = await response.text();
         const rows = parseCSV(csvText);
 
-        // SHEET STRUCTURE:
-        // ROW 1 = RUMMY SCORE TITLE
-        // ROW 2 = TOTAL COUNT SCORES
-        // ROW 3 = PLAYER NAMES
-
-        const scores = rows[1] || [];
-        const names = rows[2] || [];
-
-        let players = [];
-
-        for (let i = 0; i < Math.max(scores.length, names.length); i++) {
-
-            const name = (names[i] || "").trim();
-            const score = getScore(scores[i] || "");
-
-            if (name !== "" && score !== null) {
-
-                players.push({
-                    name: name,
-                    score: score,
-                    eliminated: score >= 201,
-                    rank: "-"
-                });
-
-            }
+        if (rows.length < 2) {
+            throw new Error("No game data found");
         }
+
+        // FIRST ROW = PLAYER HEADINGS
+        // FIRST COLUMN = ROUND NAME
+        // NEXT ROWS = ROUND SCORES
+
+        const headers = rows[0];
+
+        const players = headers.slice(1)
+            .map((name, index) => ({
+                name: name.trim(),
+                column: index + 1,
+                total: 0,
+                rank: "-"
+            }))
+            .filter(p => p.name !== "");
 
         if (players.length === 0) {
-            throw new Error("No player data found. Check sheet rows.");
+            throw new Error("Player names not found in first row");
         }
 
+        const rounds = [];
 
-        // RANKING - LOWEST SCORE FIRST
-        const activePlayers = players
-            .filter(p => !p.eliminated)
-            .sort((a, b) => a.score - b.score);
+        // READ EVERY ROUND ROW
+        rows.slice(1).forEach((row, index) => {
 
-        let previousScore = null;
-        let currentRank = 0;
+            const roundName = row[0] || ("Round " + (index + 1));
 
-        activePlayers.forEach((player, index) => {
+            const roundScores = {};
 
-            if (player.score !== previousScore) {
-                currentRank = index + 1;
-            }
+            players.forEach(player => {
 
-            player.rank = currentRank;
-            previousScore = player.score;
+                const score = getNumber(row[player.column] || "");
+
+                roundScores[player.name] = score;
+                player.total += score;
+
+            });
+
+            rounds.push({
+                name: roundName,
+                scores: roundScores
+            });
 
         });
 
 
+        // RANKING
+        const activePlayers = players
+            .filter(p => p.total < 201)
+            .sort((a, b) => a.total - b.total);
+
+        let previousTotal = null;
+        let rank = 0;
+
+        activePlayers.forEach((player, index) => {
+
+            if (player.total !== previousTotal) {
+                rank = index + 1;
+            }
+
+            player.rank = rank;
+            previousTotal = player.total;
+
+        });
+
+        players.forEach(player => {
+            player.eliminated = player.total >= 201;
+        });
+
         currentPlayers = players;
 
-        renderScores(players);
+        renderSummary(players);
+        renderRounds(players, rounds);
+
+        const active = players.filter(p => !p.eliminated).length;
+        const eliminated = players.length - active;
+
+        document.getElementById("status").textContent =
+            "Active: " + active +
+            " | OUT: " + eliminated +
+            " | Last Updated: " + new Date().toLocaleTimeString();
 
     }
 
     catch (error) {
 
         document.getElementById("status").textContent =
-            "Unable to load data: " + error.message;
+            "Error: " + error.message;
 
     }
 
 }
 
 
-// RENDER SCORE TABLE
-function renderScores(players) {
+// PLAYER SUMMARY TABLE
+function renderSummary(players) {
 
-    let html = "<table>";
+    const sorted = [...players].sort((a, b) => {
 
-    // ROW 1: TOTAL COUNT SCORES
-    html += "<tr>";
+        if (a.eliminated && !b.eliminated) return 1;
+        if (!a.eliminated && b.eliminated) return -1;
 
-    players.forEach(p => {
-
-        html += `
-            <td class="score ${p.eliminated ? "eliminated" : ""}">
-                ${p.score}
-            </td>
-        `;
+        return a.total - b.total;
 
     });
 
-    html += "</tr>";
+    let html = `
+        <div class="table-wrapper">
+        <table class="summary-table">
+        <thead>
+        <tr>
+            <th>Player</th>
+            <th>Total Score</th>
+            <th>Rank</th>
+            <th>Drop Count</th>
+            <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+    `;
 
+    sorted.forEach(player => {
 
-    // ROW 2: PLAYER NAME + RANK + DROP COUNT
-    html += "<tr>";
-
-    players.forEach(p => {
-
-        // DROP COUNT FORMULA
-        // FLOOR((200 - SCORE) / 24)
-
-        const dropCount = p.eliminated
+        const dropCount = player.eliminated
             ? "-"
-            : Math.floor((200 - p.score) / 24);
+            : Math.floor((200 - player.total) / 24);
 
         html += `
-            <td class="player">
+            <tr>
+                <td>${safe(player.name)}</td>
 
-                ${safe(p.name)}
+                <td class="${player.eliminated ? 'player-out' : 'player-active'}">
+                    ${player.total}
+                </td>
 
-                ${
-                    p.eliminated
-                    ? `
-                        <span class="rank out">ELIMINATED</span>
-                        <span class="drops out">OUT</span>
-                      `
-                    : `
-                        <span class="rank">RANK ${p.rank}</span>
-                        <span class="drops">${dropCount} DROPS</span>
-                      `
-                }
+                <td class="rank">
+                    ${player.eliminated ? "-" : "Rank " + player.rank}
+                </td>
 
-            </td>
+                <td class="drop">
+                    ${dropCount}
+                </td>
+
+                <td class="${player.eliminated ? 'out-text' : 'player-active'}">
+                    ${player.eliminated ? "OUT" : "ACTIVE"}
+                </td>
+            </tr>
         `;
 
     });
 
-    html += "</tr>";
+    html += `
+        </tbody>
+        </table>
+        </div>
+    `;
 
-    html += "</table>";
-
-    document.getElementById("scoreArea").innerHTML = html;
-
-
-    // STATUS
-    const activeCount = players.filter(p => !p.eliminated).length;
-    const eliminatedCount = players.filter(p => p.eliminated).length;
-
-    document.getElementById("status").textContent =
-        "Active Players: " + activeCount +
-        " | Eliminated: " + eliminatedCount +
-        " | Last Updated: " + new Date().toLocaleTimeString();
+    document.getElementById("summary").innerHTML = html;
 
 }
 
 
-// VOICE FUNCTION
+// ROUND-WISE TABLE
+function renderRounds(players, rounds) {
+
+    let html = `
+        <div class="table-wrapper">
+        <table class="round-table">
+        <thead>
+        <tr>
+            <th>Round</th>
+    `;
+
+    players.forEach(player => {
+        html += `<th>${safe(player.name)}</th>`;
+    });
+
+    html += `
+        </tr>
+        </thead>
+        <tbody>
+    `;
+
+    rounds.forEach(round => {
+
+        html += `<tr><td>${safe(round.name)}</td>`;
+
+        players.forEach(player => {
+
+            const score = round.scores[player.name] ?? 0;
+
+            html += `<td>${score}</td>`;
+
+        });
+
+        html += `</tr>`;
+
+    });
+
+    html += `
+        </tbody>
+        </table>
+        </div>
+    `;
+
+    document.getElementById("rounds").innerHTML = html;
+
+}
+
+
+// VOICE
 function speakScores() {
 
     if (!("speechSynthesis" in window)) {
-        alert("Voice is not supported in this browser.");
+        alert("Voice not supported in this browser");
         return;
     }
 
-    const activePlayers = currentPlayers
+    const active = currentPlayers
         .filter(p => !p.eliminated)
-        .sort((a, b) => a.score - b.score);
+        .sort((a, b) => a.total - b.total);
 
-    if (activePlayers.length === 0) {
-        speechSynthesis.speak(
-            new SpeechSynthesisUtterance("No active players")
-        );
-        return;
-    }
+    if (active.length === 0) return;
 
-    const leader = activePlayers[0];
+    const leader = active[0];
 
     const message =
         "Current leader is " + leader.name +
-        ". Score " + leader.score +
-        ". Rank 1.";
+        ". Total score " + leader.total +
+        ". Rank one.";
 
     speechSynthesis.cancel();
 
